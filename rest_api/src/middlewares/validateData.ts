@@ -1,9 +1,9 @@
 import type { Request, Response, NextFunction } from "express";
 import { ZodError, type ZodType } from "zod";
 
-function sendValidationError(res: Response, error: ZodError, label: string) {
+function sendValidationError(res: Response, error: ZodError) {
   return res.status(400).json({
-    error: label,
+    error: "Invalid Data schema provided",
     details: error.issues.map((issue) => ({
       field: issue.path.join("."),
       message: issue.message,
@@ -14,7 +14,7 @@ function sendValidationError(res: Response, error: ZodError, label: string) {
 export function validateBody(schema: ZodType) {
   return (req: Request, res: Response, next: NextFunction) => {
     const result = schema.safeParse(req.body);
-    if (!result.success) return sendValidationError(res, result.error, "Invalid request body");
+    if (!result.success) return sendValidationError(res, result.error);
     req.body = result.data;
     return next();
   };
@@ -23,7 +23,7 @@ export function validateBody(schema: ZodType) {
 export function validateParams(schema: ZodType) {
   return (req: Request, res: Response, next: NextFunction) => {
     const result = schema.safeParse(req.params);
-    if (!result.success) return sendValidationError(res, result.error, "Invalid route parameters");
+    if (!result.success) return sendValidationError(res, result.error);
     return next();
   };
 }
@@ -31,7 +31,7 @@ export function validateParams(schema: ZodType) {
 export function validateQuery(schema: ZodType) {
   return (req: Request, res: Response, next: NextFunction) => {
     const result = schema.safeParse(req.query);
-    if (!result.success) return sendValidationError(res, result.error, "Invalid query parameters");
+    if (!result.success) return sendValidationError(res, result.error);
     return next();
   };
 }
