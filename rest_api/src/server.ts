@@ -38,7 +38,7 @@ app.get("/health", (_req, res) => {
 
 app.get("/ready", async (_req, res) => {
   try {
-    await prisma.$queryRaw\`SELECT 1\`;
+    await prisma.$queryRawUnsafe("SELECT 1");
     res.status(200).json({ status: "ready" });
   } catch {
     res.status(503).json({ status: "unavailable" });
