@@ -1,4 +1,22 @@
-/rest_api/node_modules
-.env
-.env.test
+# Dependencies
+node_modules/
+rest_api/node_modules/
 
+# Environment files
+.env
+.env.*
+!.env.example
+!.env.test.example
+
+# Build and test output
+dist/
+build/
+coverage/
+rest_api/coverage/
+*.tsbuildinfo
+
+# Logs and local tooling
+*.log
+.DS_Store
+.vscode/
+.idea/
