@@ -1,44 +1,56 @@
 import type { NextFunction, Request, Response } from "express";
-import { env } from './../../env.ts'
+import { Prisma } from "./../config/generated/prisma/client.ts";
+import { isDev } from "../../env.ts";
 
-export class APIError extends Error{
-    name: string;
-    message: string;
-    status: number;
-
-    constructor(name: string, message: string, status:number ) {
-        super();
-        this.name = name;
-        this.status = status;
-        this.message = message;
-    }
+export class APIError extends Error {
+  constructor(
+    message: string,
+    public readonly status = 500,
+    public readonly code?: string,
+  ) {
+    super(message);
+    this.name = "APIError";
+  }
 }
 
-export async function errorHandler(error: APIError, req: Request, res: Response, next: NextFunction) {
-    let name = error.name || ' Unknown error';
-    let message= error.message || 'Something went wrong';
-    let status = error.status || 400;
-    // custom error
-    if (error.name === 'Unauthorized') {
-        message = "Unathorised";
-        status = 400;
-
-    }
-    // errors
-    return res.status(status).json({
-        name:name,
-        error: message,
-        details: {
-            stack: (env.APP_STAGE === "dev") ? error.stack : "Uknown",
-            message: (env.APP_STAGE==="dev")? error.message: "Uknown"
-        }
-        
-    });
+export function notFoundError(req: Request, _res: Response, next: NextFunction) {
+  next(new APIError(`Route not found: ${req.method} ${req.originalUrl}`, 404, "NOT_FOUND"));
 }
 
-// NotFound error handler middler
-export async function notFoundError(err: Error, req: Request, res: Response, next: NextFunction) {
-    const error = new Error(`Not found ${req.originalUrl}`) as APIError;
-    error.status = 404;
-    next(error);
+export function errorHandler(
+  error: unknown,
+  _req: Request,
+  res: Response,
+  _next: NextFunction,
+) {
+  if (res.headersSent) return;
+
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    if (error.code === "P2002") {
+      return res.status(409).json({
+        error: "Conflict",
+        message: "A record with those unique details already exists.",
+      });
+    }
+    if (error.code === "P2025") {
+      return res.status(404).json({
+        error: "Not found",
+        message: "The requested record does not exist.",
+      });
+    }
+  }
+
+  const status = error instanceof APIError ? error.status : 500;
+  const message = error instanceof APIError
+    ? error.message
+    : "An unexpected server error occurred.";
+
+  if (status >= 500) console.error("API error:", error);
+
+  return res.status(status).json({
+    error: status >= 500 ? "Internal Server Error" : "Request Error",
+    message,
+    ...(error instanceof APIError && error.code ? { code: error.code } : {}),
+    ...(isDev() && error instanceof Error ? { debug: error.message } : {}),
+  });
 }
