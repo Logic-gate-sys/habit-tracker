@@ -1,7 +1,10 @@
-rest_api/node_modules
-rest_api/.*env
-README.md 
-rest_api/db_seed
-rest_api/test
-rest_api/vitest.config.test
-rest_api/README.md 
+.git
+.github
+**/node_modules
+**/coverage
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.test.example
+*.log
