@@ -1,63 +1,76 @@
-import { xContentTypeOptions } from 'helmet';
-import { z } from 'zod';
-import { FREQUENCY } from '../config/generated/prisma/enums';
+import { z } from "zod";
 
+const frequencySchema = z.preprocess(
+  (value) => typeof value === "string" ? value.toUpperCase() : value,
+  z.enum(["DAILY", "WEEKLY", "MONTHLY", "OTHER"]),
+);
 
-//user 
+const colorSchema = z.string().regex(
+  /^#(?:[\da-fA-F]{3}|[\da-fA-F]{4}|[\da-fA-F]{6}|[\da-fA-F]{8})$/,
+  "Color must be a valid hexadecimal color",
+);
+
 export const createUserSchema = z.object({
-    email: z.string().email('Not a valid email'),
-    userName:z.string().min(5).max(50),
-    password: z.string().min(12),
-    firstName: z.string().min(2).optional(),
-    middleName: z.string().min(2).optional(),
-    lastName:z.string().min(2).optional()
+  email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),
+  userName: z.string().trim().min(3).max(50),
+  password: z.string().min(12).max(72),
+  firstName: z.string().trim().min(2).max(80).optional(),
+  middleName: z.string().trim().min(2).max(80).optional(),
+  lastName: z.string().trim().min(2).max(80).optional(),
 });
 
 export const loginSchema = z.object({
-    email: z.string().email('Not a valid email'),
-    password: z.string().min(12),
+  email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),
+  password: z.string().min(1).max(72),
 });
 
-
-//tags 
 export const createTagSchema = z.object({
-    name: z.string().min(1),
-    color: z.string().min(2)
+  name: z.string().trim().min(1).max(50),
+  color: colorSchema,
 });
 
 export const updateTagSchema = z.object({
-    name: z.string().min(2).optional(),
-    color: z.string().min(3).optional()
-});
+  name: z.string().trim().min(1).max(50).optional(),
+  color: colorSchema.optional(),
+}).refine((value) => Object.keys(value).length > 0, "Provide at least one field to update");
 
-// habits
+const habitUnitSchema = z.string().trim().min(1).max(30);
+
 export const createHabitSchema = z.object({
-    tagId: z.string(),
-    title: z.string().min(3),
-    description: z.string().min(10),
-    frequency: z.string(),
-    targetValue: z.coerce.number(),
-    uint: z.string().min(3)
-});
+  tagId: z.string().uuid(),
+  title: z.string().trim().min(3).max(100),
+  description: z.string().trim().max(1000).optional(),
+  frequency: frequencySchema,
+  targetValue: z.coerce.number().positive().finite(),
+  unit: habitUnitSchema.optional(),
+  uint: habitUnitSchema.optional(),
+}).refine((value) => Boolean(value.unit || value.uint), {
+  message: "A unit is required",
+  path: ["unit"],
+}).transform(({ uint, ...value }) => ({
+  ...value,
+  unit: value.unit ?? uint!,
+}));
 
 export const updateHabitSchema = z.object({
-   tagId: z.string().optional(),
-    title: z.string().min(3).optional(),
-    description: z.string().min(10).optional(),
-    frequency: z.string().optional(),
-    targetValue: z.coerce.number().optional(),
-    unit: z.string().min(3).optional() 
-})
+  tagId: z.string().uuid().optional(),
+  title: z.string().trim().min(3).max(100).optional(),
+  description: z.string().trim().max(1000).nullable().optional(),
+  frequency: frequencySchema.optional(),
+  targetValue: z.coerce.number().positive().finite().optional(),
+  unit: habitUnitSchema.optional(),
+  uint: habitUnitSchema.optional(),
+}).refine((value) => Object.keys(value).length > 0, "Provide at least one field to update")
+  .transform(({ uint, ...value }) => ({
+    ...value,
+    ...(value.unit || uint ? { unit: value.unit ?? uint } : {}),
+  }));
 
-//params
 export const paramSchema = z.object({
-    id: z.string()
+  id: z.string().uuid(),
 });
 
-//query
 export const querySchema = z.object({
-    page: z.coerce.number().optional(),
-    limit: z.coerce.number().optional()
-})
-
-
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(12),
+});
