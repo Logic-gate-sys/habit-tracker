@@ -16,6 +16,8 @@ type Bucket = {
  */
 export function createRateLimiter({ windowMs, max }: RateLimitOptions) {
   const buckets = new Map<string, Bucket>();
+  let requestsSinceCleanup = 0;
+  const maxTrackedClients = 10_000;
 
   return (req: Request, res: Response, next: NextFunction) => {
     const now = Date.now();
@@ -28,11 +30,18 @@ export function createRateLimiter({ windowMs, max }: RateLimitOptions) {
     }
 
     bucket.count += 1;
+    requestsSinceCleanup += 1;
 
-    // Opportunistically remove expired entries to keep memory bounded.
-    if (buckets.size > 10_000) {
+    if (requestsSinceCleanup >= 250 || buckets.size > maxTrackedClients) {
+      requestsSinceCleanup = 0;
       for (const [address, entry] of buckets) {
         if (entry.resetAt <= now) buckets.delete(address);
+      }
+      // Bound memory even if a large number of distinct client addresses arrive.
+      while (buckets.size > maxTrackedClients) {
+        const oldestKey = buckets.keys().next().value;
+        if (oldestKey === undefined) break;
+        buckets.delete(oldestKey);
       }
     }
 
@@ -48,6 +57,6 @@ export function createRateLimiter({ windowMs, max }: RateLimitOptions) {
       });
     }
 
-    next();
+    return next();
   };
 }
