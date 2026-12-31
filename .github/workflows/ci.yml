@@ -3,15 +3,9 @@ name: API CI
 on:
   push:
     branches: [main]
-    paths:
-      - "rest_api/**"
-      - "Dockerfile"
-      - ".github/workflows/ci.yml"
+    paths: ["rest_api/**", "Dockerfile", ".github/workflows/ci.yml"]
   pull_request:
-    paths:
-      - "rest_api/**"
-      - "Dockerfile"
-      - ".github/workflows/ci.yml"
+    paths: ["rest_api/**", "Dockerfile", ".github/workflows/ci.yml"]
 
 jobs:
   api:
@@ -23,13 +17,10 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: habit_tracker_test
-        ports:
-          - 5432:5432
+        ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U postgres -d habit_tracker_test"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+          --health-interval 10s --health-timeout 5s --health-retries 5
     env:
       APP_STAGE: test
       NODE_ENV: test
@@ -37,20 +28,16 @@ jobs:
       JWT_SECRET: ci-only-secret-value-that-is-at-least-32-characters-long
       BCRYPT_ROUNDS: 10
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
-          cache-dependency-path: rest_api/package-lock.json
       - name: Install dependencies
         working-directory: rest_api
-        run: npm ci
-      - name: Generate Prisma client
+        run: npm install
+      - name: Apply Drizzle migrations
         working-directory: rest_api
-        run: npm run db:generate
+        run: npm run db:migrate
       - name: Type-check
         working-directory: rest_api
         run: npm run typecheck
@@ -58,5 +45,4 @@ jobs:
         working-directory: rest_api
         run: npm test
       - name: Build production image
-        working-directory: .
         run: docker build -t habit-tracker-api .

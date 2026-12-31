@@ -1,52 +1,27 @@
 import type { NextFunction, Request, Response } from "express";
-import { Prisma } from "./../config/generated/prisma/client.ts";
 import { isDev } from "../../env.ts";
 
 export class APIError extends Error {
-  constructor(
-    message: string,
-    public readonly status = 500,
-    public readonly code?: string,
-  ) {
+  constructor(message: string, public readonly status = 500, public readonly code?: string) {
     super(message);
     this.name = "APIError";
   }
 }
-
 export function notFoundError(req: Request, _res: Response, next: NextFunction) {
   next(new APIError(`Route not found: ${req.method} ${req.originalUrl}`, 404, "NOT_FOUND"));
 }
-
-export function errorHandler(
-  error: unknown,
-  _req: Request,
-  res: Response,
-  _next: NextFunction,
-) {
+export function errorHandler(error: unknown, _req: Request, res: Response, _next: NextFunction) {
   if (res.headersSent) return;
-
-  if (error instanceof Prisma.PrismaClientKnownRequestError) {
-    if (error.code === "P2002") {
-      return res.status(409).json({
-        error: "Conflict",
-        message: "A record with those unique details already exists.",
-      });
-    }
-    if (error.code === "P2025") {
-      return res.status(404).json({
-        error: "Not found",
-        message: "The requested record does not exist.",
-      });
-    }
+  const pgError = error as { code?: string };
+  if (pgError?.code === "23505") {
+    return res.status(409).json({ error: "Conflict", message: "A record with those unique details already exists." });
   }
-
+  if (pgError?.code === "23503") {
+    return res.status(409).json({ error: "Conflict", message: "The related record does not exist or is still in use." });
+  }
   const status = error instanceof APIError ? error.status : 500;
-  const message = error instanceof APIError
-    ? error.message
-    : "An unexpected server error occurred.";
-
+  const message = error instanceof APIError ? error.message : "An unexpected server error occurred.";
   if (status >= 500) console.error("API error:", error);
-
   return res.status(status).json({
     error: status >= 500 ? "Internal Server Error" : "Request Error",
     message,

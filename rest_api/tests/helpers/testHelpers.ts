@@ -1,160 +1,59 @@
-import { prisma } from "../../src/config/prisma.ts";
-import { createUserSchema} from "../../src/schemas/zodSchemas.ts";
+import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
+import { db, pool, schema } from "../../src/db/index.ts";
 import { hashPassword } from "../../src/utils/passwords.ts";
 import { generateToken } from "../../src/utils/jwt.ts";
-import { FREQUENCY } from "./../../src/config/generated/prisma/enums.ts";
 
-//  a helper to create user
-export async function createTestUser(
-  testUser: Partial<typeof createUserSchema> = {},
-) {
-  try {
-    const defaultData = {
-      email: `user${Math.random() * 100}@gmail.com`,
-      user_name: `man-${new Date()} ${Math.random()}`,
-      password: `${Math.random()}=e0r0e`,
-      f_name: `dkeo-${Math.random()}-${new Date()}`,
-      m_name: `dkeo-${Math.random()}-${new Date()}`,
-      l_name: `last-${Math.random()}`,
-      ...testUser,
-    };
-    const email = defaultData.email;
-    // hash password
-    const rawpassword = defaultData?.password;
-    const hashedPassword = await hashPassword(rawpassword);
-    if (!hashPassword) {
-      return;
-    }
-    // crate user
-    const newUser = await prisma.user.create({
-      data: {
-        ...defaultData,
-        password: hashedPassword,
-      },
-    });
-    if (!newUser) {
-      return;
-    }
-    // generate acess token
-    const token = await generateToken({
-      id: newUser.id,
-      email: newUser.email,
-      username: newUser?.user_name,
-    });
-    if (!token) {
-      return;
-    }
-    // return user, token and rawpassword
-    return { email, newUser, token, rawpassword };
-  } catch (e: any) {
-    console.log("Error", e.message);
-  }
+export async function createTestUser(overrides: Record<string, any> = {}) {
+  const rawpassword = overrides.password ?? "test-password-long-enough";
+  const [newUser] = await db.insert(schema.users).values({
+    id: randomUUID(),
+    email: overrides.email ?? `user-${randomUUID()}@example.com`,
+    userName: overrides.userName ?? `test-${randomUUID().slice(0, 8)}`,
+    password: await hashPassword(rawpassword),
+    firstName: overrides.firstName ?? "Test",
+    lastName: overrides.lastName ?? "User",
+  }).returning();
+  const token = await generateToken({ id: newUser.id, email: newUser.email, username: newUser.userName });
+  return { email: newUser.email, newUser, token, rawpassword };
 }
 
 export async function createTestTag(userId: string) {
-  try {
-    const data = {
-      name: `Health:${crypto.getRandomValues}`,
-      color: `#ff${crypto.getRandomValues}df`,
-    };
-    const tag = await prisma.tag.create({
-      data: {
-        user_id: userId,
-        ...data,
-      },
-    });
-    return { success: true, tag: tag };
-  } catch (e: unknown) {
-    console.error(e);
-  }
+  const [tag] = await db.insert(schema.tags).values({
+    id: randomUUID(), userId, name: `Tag-${randomUUID()}`, color: "#aabbcc",
+  }).returning();
+  return { success: true, tag };
 }
 
-export async function createTestTagsBulk(userId: string, count: number = 40) {
-  try {
-    // 1. Generate all data locally first
-    const tagsData = Array.from({ length: count }).map(() => ({
-      user_id: userId,
-      name: `Health:${crypto.randomUUID()}`,
-      color: `#${Math.floor(Math.random() * 16777215).toString(16).padStart(6, '0')}`,
-    }));
-
-    // 2. Single database hit
-    const result = await prisma.tag.createMany({
-      data: tagsData,
-      skipDuplicates: true, // Prevents the whole batch from failing if one conflicts
-    });
-
-    return { success: true, count: result.count };
-  } catch (e: unknown) {
-    console.error("Bulk creation failed:", e);
-    return { success: false, error: e };
-  }
+export async function createTestTagsBulk(userId: string, count = 40) {
+  const rows = Array.from({ length: count }, () => ({
+    id: randomUUID(), userId, name: `Tag-${randomUUID()}`, color: "#aabbcc",
+  }));
+  await db.insert(schema.tags).values(rows);
+  return { success: true, count: rows.length };
 }
 
 export async function createTestHabit(userId: string, tagId: string) {
-  try {
-    const habit_data = {
-      user_id: userId,
-      tag_id: tagId,
-      title: "Daily Reading",
-      description: "Read at least 100 pages of a non-fiction book.",
-      frequency: FREQUENCY.DAILY,
-      target_value: 100,
-      unit: "pages",
-    };
-    const newHabit = await prisma.habit.create({
-      data: {
-        ...habit_data,
-      },
-    });
-
-    return { success: true, newHabit };
-  } catch (e: any) {
-    console.error("Error: ", e.message);
-  }
+  const [newHabit] = await db.insert(schema.habits).values({
+    id: randomUUID(), userId, tagId, title: "Daily Reading",
+    description: "Read every day.", frequency: "DAILY", targetValue: 100, unit: "pages",
+  }).returning();
+  return { success: true, newHabit };
 }
 
 export async function createTestBulkHabit(userId: string, tagIds: string[]) {
-  try {
-    // 1. Map your tag IDs into an array of habit objects
-    // We ensure we only take up to 5 tags to stay within your "under five" requirement
-    const habitsData = tagIds.slice(0, 5).map((tagId, index) => ({
-      user_id: userId,
-      tag_id: tagId,
-      title: `Daily Reading ${index + 1}`, // Differentiates titles slightly
-      description: "Read at least 100 pages of a non-fiction book.",
-      frequency: FREQUENCY.DAILY, // Ensure this matches your Prisma enum string
-      target_value: 100,
-      unit: "pages",
-    }));
-
-    // 2. Perform a single batch insert
-    const result = await prisma.habit.createMany({
-      data: habitsData,
-      skipDuplicates: true, 
-    });
-
-    return { 
-      success: true, 
-      count: result.count 
-    };
-  } catch (e: any) {
-    console.error("Bulk Habit Error: ", e.message);
-    return { success: false, error: e.message };
-  }
+  const rows = tagIds.slice(0, 5).map((tagId, index) => ({
+    id: randomUUID(), userId, tagId, title: `Daily Reading ${index + 1}`,
+    description: "Read every day.", frequency: "DAILY" as const, targetValue: 100, unit: "pages",
+  }));
+  if (rows.length) await db.insert(schema.habits).values(rows);
+  return { success: true, count: rows.length };
 }
 
-// cleanup after each test
 export async function cleanupDB() {
-  try {
-    // clean all rows from all tables
-    await prisma.user.deleteMany();
-    await prisma.habit.deleteMany();
-    await prisma.tag.deleteMany();
-    await prisma.logs.deleteMany();
+  await db.execute(sql`TRUNCATE TABLE "Logs", "Habit", "Tag", "User" CASCADE`);
+}
 
-    console.log("All rows cleaned from db ");
-  } catch (err: any) {
-    console.error("Error: ", err);
-  }
+export async function closeTestDatabase() {
+  await pool.end();
 }

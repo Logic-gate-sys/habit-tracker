@@ -11,5 +11,5 @@
     "noEmit": true,
     "types": ["vitest/globals", "node"]
   },
-  "include": ["src/**/*", "tests/**/*", "env.ts", "prisma.config.ts"]
+  "include": ["src/**/*", "tests/**/*", "env.ts", "drizzle.config.ts"]
 }

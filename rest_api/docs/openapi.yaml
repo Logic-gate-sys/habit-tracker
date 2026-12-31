@@ -1,0 +1,348 @@
+openapi: 3.1.0
+info:
+  title: Habit Tracker API
+  version: 1.1.0
+  description: Authenticated REST API for managing personal habit tags and habits.
+servers:
+  - url: http://localhost:3000
+    description: Local development
+tags:
+  - name: System
+  - name: Authentication
+  - name: Tags
+  - name: Habits
+paths:
+  /health:
+    get:
+      tags: [System]
+      summary: Liveness probe
+      responses:
+        '200':
+          description: API process is alive
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+  /ready:
+    get:
+      tags: [System]
+      summary: Database readiness probe
+      responses:
+        '200': { description: Database is reachable }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/auth/signup:
+    post:
+      tags: [Authentication]
+      summary: Register a user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignupRequest' }
+      responses:
+        '201':
+          description: Account created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/auth/login:
+    post:
+      tags: [Authentication]
+      summary: Sign in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Authenticated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/tags:
+    get:
+      tags: [Tags]
+      security: [{ bearerAuth: [] }]
+      summary: List the authenticated user's tags
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Paginated tags
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaginatedTags' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Tags]
+      security: [{ bearerAuth: [] }]
+      summary: Create a tag
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TagInput' }
+      responses:
+        '201': { description: Tag created }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/tags/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      tags: [Tags]
+      security: [{ bearerAuth: [] }]
+      summary: Update an owned tag
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TagUpdate' }
+      responses:
+        '200': { description: Tag updated }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Tags]
+      security: [{ bearerAuth: [] }]
+      summary: Delete an unused tag
+      responses:
+        '200': { description: Tag deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/habits:
+    get:
+      tags: [Habits]
+      security: [{ bearerAuth: [] }]
+      summary: List the authenticated user's habits
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Paginated habits
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaginatedHabits' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Habits]
+      security: [{ bearerAuth: [] }]
+      summary: Create a habit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HabitInput' }
+      responses:
+        '201': { description: Habit created }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/habits/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      tags: [Habits]
+      security: [{ bearerAuth: [] }]
+      summary: Update an owned habit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HabitUpdate' }
+      responses:
+        '200': { description: Habit updated }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Habits]
+      security: [{ bearerAuth: [] }]
+      summary: Delete an owned habit
+      responses:
+        '200': { description: Habit deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    Page:
+      in: query
+      name: page
+      schema: { type: integer, minimum: 1, default: 1 }
+    Limit:
+      in: query
+      name: limit
+      schema: { type: integer, minimum: 1, maximum: 100, default: 12 }
+    Id:
+      in: path
+      name: id
+      required: true
+      schema: { type: string, format: uuid }
+  schemas:
+    SignupRequest:
+      type: object
+      required: [email, userName, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        userName: { type: string, minLength: 3, maxLength: 50 }
+        password: { type: string, format: password, minLength: 12, maxLength: 72 }
+        firstName: { type: string, minLength: 2, maxLength: 80 }
+        middleName: { type: string, minLength: 2, maxLength: 80 }
+        lastName: { type: string, minLength: 2, maxLength: 80 }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, format: password, maxLength: 72 }
+    AuthResponse:
+      type: object
+      required: [success, user, token]
+      properties:
+        success: { type: boolean, const: true }
+        message: { type: string }
+        token: { type: string }
+        user:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            username: { type: string }
+            user_name: { type: string }
+            email: { type: string, format: email }
+            created_at: { type: string, format: date-time }
+    TagInput:
+      type: object
+      required: [name, color]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 50 }
+        color: { type: string, pattern: '^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$' }
+    TagUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 50 }
+        color: { type: string }
+    Tag:
+      allOf:
+        - $ref: '#/components/schemas/TagInput'
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            user_id: { type: string, format: uuid }
+            created_at: { type: string, format: date-time }
+    PaginatedTags:
+      type: object
+      properties:
+        success: { type: boolean }
+        total: { type: integer }
+        limit: { type: integer }
+        page: { type: integer }
+        pages: { type: integer }
+        data: { type: array, items: { $ref: '#/components/schemas/Tag' } }
+    HabitInput:
+      type: object
+      required: [tagId, title, frequency, targetValue]
+      properties:
+        tagId: { type: string, format: uuid }
+        title: { type: string, minLength: 3, maxLength: 100 }
+        description: { type: string, maxLength: 1000 }
+        frequency: { type: string, enum: [DAILY, WEEKLY, MONTHLY, OTHER] }
+        targetValue: { type: number, exclusiveMinimum: 0 }
+        unit: { type: string, minLength: 1, maxLength: 30 }
+        uint: { type: string, minLength: 1, maxLength: 30, deprecated: true, description: Legacy alias for unit. }
+      anyOf:
+        - required: [unit]
+        - required: [uint]
+    HabitUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        tagId: { type: string, format: uuid }
+        title: { type: string, minLength: 3, maxLength: 100 }
+        description: { type: [string, 'null'], maxLength: 1000 }
+        frequency: { type: string, enum: [DAILY, WEEKLY, MONTHLY, OTHER] }
+        targetValue: { type: number, exclusiveMinimum: 0 }
+        unit: { type: string, minLength: 1, maxLength: 30 }
+        uint: { type: string, minLength: 1, maxLength: 30, deprecated: true }
+    Habit:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        tag_id: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: [string, 'null'] }
+        frequency: { type: string, enum: [DAILY, WEEKLY, MONTHLY, OTHER] }
+        target_value: { type: number }
+        unit: { type: string }
+        sleep: { type: boolean }
+        res_counter: { type: integer }
+        goal_reached: { type: boolean }
+        archived: { type: boolean }
+        badge: { type: [string, 'null'], enum: [JEDI, MASTERY, COLONEL, JUNIOR, AMATEUR, null] }
+        created_at: { type: string, format: date-time }
+    PaginatedHabits:
+      type: object
+      properties:
+        success: { type: boolean }
+        total: { type: integer }
+        limit: { type: integer }
+        page: { type: integer }
+        pages: { type: integer }
+        data: { type: array, items: { $ref: '#/components/schemas/Habit' } }
+    Health:
+      type: object
+      properties:
+        status: { type: string, const: ok }
+        timestamp: { type: string, format: date-time }
+        service: { type: string }
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+        message: { type: string }
+        code: { type: string }
+  responses:
+    Unauthorized:
+      description: Missing or invalid bearer token
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ValidationError:
+      description: Request validation failed
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: Unique constraint conflict or resource is still in use
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    RateLimited:
+      description: Authentication rate limit exceeded
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unavailable:
+      description: Database unavailable
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }

@@ -1,21 +1,28 @@
 # Habit Tracker API
 
-TypeScript REST API built with Express 5, PostgreSQL, and Prisma.
+Express 5 + TypeScript REST API backed by PostgreSQL and Drizzle ORM.
 
-## Local development
+## Development
 
-Use Node.js 24+ and a dedicated PostgreSQL database.
+Use Node.js 22.12+ and PostgreSQL.
 
 ```bash
 cp .env.example .env
-# Set DATABASE_URL and JWT_SECRET in .env
-npm ci
-npm run db:generate
+# Set DATABASE_URL and a JWT_SECRET of at least 32 characters
+npm install
 npm run db:migrate
 npm run dev
 ```
 
-The API defaults to `http://localhost:3000`. Configure allowed browser origins with the comma-separated `CORS_ORIGIN` setting.
+The API listens on `http://localhost:3000` by default.
+
+## API reference
+
+- Interactive Swagger UI: [http://localhost:3000/docs](http://localhost:3000/docs)
+- OpenAPI 3.1 YAML: [http://localhost:3000/openapi.yaml](http://localhost:3000/openapi.yaml)
+- Contract source: `docs/openapi.yaml`
+
+The application serves this YAML contract directly. Keep it aligned with Zod request validation and response payloads.
 
 ## Routes
 
@@ -23,43 +30,30 @@ The API defaults to `http://localhost:3000`. Configure allowed browser origins w
 | --- | --- | --- |
 | GET | `/health` | Public liveness |
 | GET | `/ready` | Public database readiness |
-| POST | `/api/auth/signup` | Public |
+| POST | `/api/auth/signup` | Public, rate limited |
 | POST | `/api/auth/login` | Public, rate limited |
-| GET, POST | `/api/tags` | Bearer token |
-| PATCH, DELETE | `/api/tags/:id` | Bearer token |
-| GET, POST | `/api/habits` | Bearer token |
-| PATCH, DELETE | `/api/habits/:id` | Bearer token |
+| GET, POST | `/api/tags` | JWT bearer |
+| PATCH, DELETE | `/api/tags/:id` | JWT bearer |
+| GET, POST | `/api/habits` | JWT bearer |
+| PATCH, DELETE | `/api/habits/:id` | JWT bearer |
 
-Send protected requests with `Authorization: Bearer <token>`.
+Protected routes require `Authorization: Bearer <token>`. List endpoints accept `page` and `limit` (maximum 100).
 
-List endpoints accept `page` and `limit` query parameters. The maximum page size is 100.
+## Database and migrations
 
-## Environment
+- Drizzle schema: `src/db/schema.ts`
+- Generate a migration: `npm run db:generate`
+- Apply migrations: `npm run db:migrate`
+- Development-only schema push: `npm run db:push`
 
-See `.env.example`. Required values are `DATABASE_URL` and `JWT_SECRET`; the latter must contain at least 32 characters. Keep real environment files and secrets out of version control.
+The initial Drizzle migration is an idempotent baseline: it creates missing schema objects and leaves existing tables and rows intact. It also tolerates the existing Prisma-created types, indexes, and foreign-key constraints. It does not drop or rewrite existing data. Back up production data before changing migration ownership; apply migrations as a deliberate release step, not at API startup.
 
-## Database workflow
-
-- Local schema changes: `npm run db:migrate`
-- Production/release migration: `npm run db:migrate:deploy`
-- Regenerate client after schema changes: `npm run db:generate`
-
-Do not use `prisma db push --force-reset` against any shared or production database.
+The previous Prisma schema and generated client are no longer used by the application. The historical Prisma SQL migration is retained under `prisma/migrations` as migration provenance; it is not run by the Drizzle CLI.
 
 ## Tests
 
-Integration tests reset their database. They refuse to run unless `APP_STAGE=test` and the database name ends with `_test`.
+Integration tests require a dedicated database whose name ends in `_test` and `APP_STAGE=test`. The CI workflow applies Drizzle migrations before running the test suite. Never point test configuration at a development or production database.
 
-```bash
-APP_STAGE=test NODE_ENV=test DATABASE_URL=postgresql://postgres:postgres@localhost:5432/habit_tracker_test JWT_SECRET=replace-with-a-random-secret-at-least-32-characters npm test
-```
+## Production
 
-## Deployment
-
-Build the image from the repository root:
-
-```bash
-docker build -t habit-tracker-api .
-```
-
-Run `npm run db:migrate:deploy` as a separate release step before starting the container. Supply runtime secrets and configuration through the deployment platform. The built-in authentication limiter is per-process; use a shared store such as Redis when running multiple replicas.
+Build from the repository root with `docker build -t habit-tracker-api .`. Run `npm run db:migrate` as a separate deployment step before starting the new application version. Authentication throttling is process-local; use a shared store before scaling to multiple API replicas.
