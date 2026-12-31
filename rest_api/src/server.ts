@@ -1,4 +1,4 @@
-import express from "express";
+import express, { type NextFunction, type Request, type Response } from "express";
 import cors from "cors";
 import morgan from "morgan";
 import helmet from "helmet";
@@ -42,7 +42,7 @@ app.get("/ready", async (_req, res) => {
   }
 });
 app.get("/openapi.yaml", (_req, res) => res.type("text/yaml").send(openApiYaml));
-app.use("/docs", (req, res, next) => {
+app.use("/docs", (_req: Request, res: Response, next: NextFunction) => {
   // Swagger UI injects inline initialization code; relax CSP only for this documentation route.
   res.removeHeader("Content-Security-Policy");
   next();
