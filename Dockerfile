@@ -1,25 +1,21 @@
-#build 
-FROM node:24 AS node-build
-RUN mkdir /build
-WORKDIR  /build
-COPY rest_api/package*.json  ./
-COPY rest_api/ ./
-RUN npm ci 
-COPY rest_api/ ./
-ARG  DATABASE_URL
-#generate prisma client 
-ENV DATABASE_URL=$DATABASE_URL
-RUN  npx prisma migrate prod && npx prisma generate
+FROM node:24-bookworm-slim AS build
+WORKDIR /app
 
-#production 
-FROM alpine:latest 
-RUN apk add --update nodejs 
-RUN addgroup -S node && adduser -S node -G node
-USER node 
-WORKDIR /node/api/code
-COPY --from=node-build --chown=node:node /build ./
-EXPOSE  3000
-RUN  cd rest_api/
+COPY rest_api/package*.json ./
+RUN npm ci
 
-#ensure we're running the command from a directory containing package.json
-CMD   ["npm","run", "prod"]
+COPY rest_api/ ./
+RUN npx prisma generate
+RUN npm prune --omit=dev
+
+FROM node:24-bookworm-slim AS runtime
+ENV NODE_ENV=production
+WORKDIR /app
+
+RUN groupadd --system app && useradd --system --gid app app
+COPY --from=build --chown=app:app /app ./
+
+USER app
+EXPOSE 3000
+
+CMD ["npm", "run", "start"]
