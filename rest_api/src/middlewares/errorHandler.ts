@@ -12,13 +12,19 @@ export function notFoundError(req: Request, _res: Response, next: NextFunction) 
 }
 export function errorHandler(error: unknown, _req: Request, res: Response, _next: NextFunction) {
   if (res.headersSent) return;
-  const pgError = error as { code?: string };
-  if (pgError?.code === "23505") {
+
+  // DrizzleQueryError wraps the underlying PostgreSQL error in its cause property.
+  let databaseError = error as { code?: string; cause?: unknown };
+  for (let depth = 0; depth < 3 && !databaseError.code && databaseError.cause; depth++) {
+    databaseError = databaseError.cause as { code?: string; cause?: unknown };
+  }
+  if (databaseError?.code === "23505") {
     return res.status(409).json({ error: "Conflict", message: "A record with those unique details already exists." });
   }
-  if (pgError?.code === "23503") {
+  if (databaseError?.code === "23503") {
     return res.status(409).json({ error: "Conflict", message: "The related record does not exist or is still in use." });
   }
+
   const status = error instanceof APIError ? error.status : 500;
   const message = error instanceof APIError ? error.message : "An unexpected server error occurred.";
   if (status >= 500) console.error("API error:", error);

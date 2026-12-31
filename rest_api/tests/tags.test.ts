@@ -52,7 +52,7 @@ describe('Tags Test', () => {
                 .expect(401)
             // make sure am getting the right results
             expect(res.body).toBeDefined();
-            expect(res.body).toHaveProperty('message','Access Denied: No token provided');
+            expect(res.body).toHaveProperty('message','Access Denied: No valid bearer token provided');
         })
        
     });
@@ -81,7 +81,7 @@ describe('Tags Test', () => {
             
             // Good practice: also check the body
             expect(res.body).toBeDefined();
-            expect(res.body).toHaveProperty('message','Tag created successfull')
+            expect(res.body).toHaveProperty('message','Tag created successfully')
         });
 
         test('Unauthenticated user cannot create tag', async () => {
@@ -95,7 +95,7 @@ describe('Tags Test', () => {
                 .expect(401)
             
             // Good practice: also check the body
-            expect(res.body).toHaveProperty('message', 'Access Denied: No token provided')
+            expect(res.body).toHaveProperty('message', 'Access Denied: No valid bearer token provided')
         });
 
         test('Cannot create tag with invalid name or color', async () => {
@@ -171,7 +171,7 @@ describe('Tags Test', () => {
                 .send(tag_data)
                 .expect(401);
             
-            expect(res.body).toHaveProperty('message', 'Access Denied: No token provided')
+            expect(res.body).toHaveProperty('message', 'Access Denied: No valid bearer token provided')
         });
     });
 

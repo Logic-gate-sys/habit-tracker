@@ -134,7 +134,7 @@ describe("Habits test", () => {
       expect(res.body).toBeDefined();
       expect(res.body).toHaveProperty(
         "message",
-        "Access Denied: No token provided",
+        "Access Denied: No valid bearer token provided",
       );
     });
 
@@ -231,7 +231,7 @@ describe("Habits test", () => {
       expect(res.body).toBeDefined();
       expect(res.body).toHaveProperty(
         "message",
-        "Access Denied: No token provided",
+        "Access Denied: No valid bearer token provided",
       );
     });
   });
@@ -289,7 +289,7 @@ describe("Habits test", () => {
       expect(res.body).toBeDefined();
       expect(res.body).toHaveProperty(
         "message",
-        "Access Denied: No token provided",
+        "Access Denied: No valid bearer token provided",
       );
     });
   });
