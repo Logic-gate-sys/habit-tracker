@@ -1,8 +1,9 @@
 {
-  "name": "habit-tracker-api",
+  "name": "rest_api",
   "version": "1.0.0",
   "private": true,
   "description": "REST API for a multi-user habit tracking application",
+  "main": "index.js",
   "type": "module",
   "scripts": {
     "dev": "node --watch src/index.ts",
@@ -17,9 +18,13 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage"
   },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
   "dependencies": {
     "@prisma/adapter-pg": "^7.2.0",
     "@prisma/client": "^7.2.0",
+    "@types/express": "^5.0.6",
     "bcrypt": "^6.0.0",
     "cors": "^2.8.5",
     "custom-env": "^2.0.6",
@@ -30,6 +35,8 @@
     "morgan": "^1.10.1",
     "pg": "^8.16.3",
     "prisma": "^7.2.0",
+    "supertest": "^7.2.2",
+    "tsc": "^2.0.4",
     "zod": "^4.3.5"
   },
   "devDependencies": {
@@ -37,9 +44,9 @@
     "@types/cors": "^2.8.19",
     "@types/morgan": "^1.9.10",
     "@types/node": "^25.0.5",
+    "@types/pg": "^8.16.0",
     "@types/supertest": "^6.0.3",
     "@vitest/coverage-v8": "^4.0.18",
-    "supertest": "^7.2.2",
     "tsx": "^4.21.0",
     "typescript": "^5.9.3",
     "vitest": "^4.0.17"
