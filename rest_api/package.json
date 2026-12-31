@@ -9,7 +9,7 @@
     "dev": "node --watch src/index.ts",
     "start": "node src/index.ts",
     "prod": "node src/index.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "node ./node_modules/typescript/bin/tsc --noEmit",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
