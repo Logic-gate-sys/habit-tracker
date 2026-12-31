@@ -1,108 +1,84 @@
 import request from "supertest";
-import { app } from "./../src/server.ts";
-import { describe, expect, it, afterEach , test} from "vitest";
-import { cleanupDB, createTestUser} from "./helpers/testHelpers.ts";
+import { app } from "../src/server.ts";
+import { afterEach, describe, expect, test } from "vitest";
+import { cleanupDB, createTestUser } from "./helpers/testHelpers.ts";
 
-// test auth registerations and login
-describe("Signup && Login ", () => {
-  describe("POST: /api/auth/signup", () => {
-    // after each test
-    afterEach(async () => {
-      await cleanupDB();
-    });
+describe("Signup and login", () => {
+  describe("POST /api/auth/signup", () => {
+    afterEach(async () => cleanupDB());
 
-    test("User signup successfully given valid details", async () => {
-      const user = {
-        userName: "milky-soros",
-        email: "someonmple@gmail.com",
-        password: "soe90503000305030030340lsldll",
-        firstName: "John",
-        middleName:"Culema",
-        lastName: "Doe",
-      };
-      const res = await request(app)
+    test("creates an account with valid details", async () => {
+      const response = await request(app)
         .post("/api/auth/signup")
-        .send(user)
+        .send({
+          userName: "milky-soros",
+          email: "someone@example.com",
+          password: "soe90503000305030030340lsldll",
+          firstName: "John",
+          middleName: "Culema",
+          lastName: "Doe",
+        })
         .expect(201);
 
-      //sign up assertions
-      expect(res.body).toBeDefined();
-      expect(res.body).toHaveProperty("success", true);
-      expect(res.body).toHaveProperty("message", "User Signup Successful");
-      expect(res.body).toHaveProperty("token");
-      expect(res.body.user).toBeDefined();
+      expect(response.body).toHaveProperty("success", true);
+      expect(response.body).toHaveProperty("token");
+      expect(response.body.user).not.toHaveProperty("password");
     });
-    
-    test("User cannot signup with invalid details: ", async () => {
-      const user_without_valid_password = {
-        userName: "milky-soros",
-        email: "someonmple@gmail.com",
-        password: "soe90503",
-        firstName: "John",
-        middleName:"Culema",
-        lastName: "Doe",
-      };
-      const res = await request(app)
+
+    test("rejects invalid signup details", async () => {
+      const response = await request(app)
         .post("/api/auth/signup")
-        .send(user_without_valid_password)
-        .expect(400)
-      
-      expect(res.body).toBeDefined()
-      expect(res.body).toHaveProperty("error","Invalid Data schema provided")
-    })
+        .send({
+          userName: "milky-soros",
+          email: "someone@example.com",
+          password: "short",
+        })
+        .expect(400);
+
+      expect(response.body).toHaveProperty("error", "Invalid Data schema provided");
+    });
+
+    test("does not create duplicate accounts", async () => {
+      await createTestUser({ email: "duplicate@example.com" } as never);
+      await request(app)
+        .post("/api/auth/signup")
+        .send({
+          userName: "another-user",
+          email: "duplicate@example.com",
+          password: "a-long-enough-password",
+        })
+        .expect(409);
+    });
   });
 
-  // LOGIN TESTS
-  describe("POST: /api/auth/login", () => {
-    // after each test
-    afterEach(async () => {
-      await cleanupDB();
-    });
+  describe("POST /api/auth/login", () => {
+    afterEach(async () => cleanupDB());
 
-    // test invalid login
-    test("User is able to login: ", async () => {
-      const { rawpassword,email } = (await createTestUser()) ?? {};
-      const login_data = {
-        email: email,
-        password: rawpassword,
-      };
-      const res = await request(app)
+    test("logs in a registered user", async () => {
+      const { rawpassword, email } = (await createTestUser()) ?? {};
+      const response = await request(app)
         .post("/api/auth/login")
-        .send(login_data)
+        .send({ email, password: rawpassword })
         .expect(200);
-      
-       expect(res.body).toHaveProperty("token")
+
+      expect(response.body).toHaveProperty("token");
     });
 
-    // Test invalid login credentials
-    test("Unregistered user cannot login : ", async () => {
-      const { token, rawpassword } = (await createTestUser()) ?? {};
-      const invalid_email_data = {
-        email: "someoneexample@gmail.com",
-        password: "soe90503000305030030340lsldll",
-      };
-      const invalid_password_data = {
-        email: "someoneexample@gmail.com",
-        password: "soe90503000305030030340kdljdkdll",
-      };
-      const invalid_email_login_response = await request(app)
+    test("returns the same generic error for unknown users and wrong passwords", async () => {
+      await createTestUser({ email: "known@example.com" } as never);
+
+      const unknownUser = await request(app)
         .post("/api/auth/login")
-        .send(invalid_email_data)
-        .expect(400);
+        .send({ email: "unknown@example.com", password: "some-long-password" })
+        .expect(401);
 
-      const invalid_password_login_response = await request(app)
+      const wrongPassword = await request(app)
         .post("/api/auth/login")
-        .send(invalid_password_data)
-        .expect(400);
+        .send({ email: "known@example.com", password: "some-long-password" })
+        .expect(401);
 
-      //assertions 
-      expect(invalid_email_login_response.body).toBeDefined();
-      expect(invalid_email_login_response.body).toHaveProperty( "error", "Invalid User");
-      expect(invalid_email_login_response.body).toHaveProperty( "message","Please consider signing up" );
-
-      expect(invalid_password_login_response.body).toBeDefined();
-      expect(invalid_password_login_response.body).toHaveProperty( "error", "Invalid User");
-      expect(invalid_password_login_response.body).toHaveProperty("message", "Please consider signing up");
+      expect(unknownUser.body).toEqual(wrongPassword.body);
+      expect(unknownUser.body).toHaveProperty("error", "Invalid credentials");
     });
   });
 });
