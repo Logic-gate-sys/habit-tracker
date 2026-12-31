@@ -1,64 +1,39 @@
-import { env as loadEnv} from "custom-env";
-import {z } from 'zod';
+import { env as loadEnv } from "custom-env";
+import { z } from "zod";
 
-//determine app stage
-process.env.APP_STAGE = process.env.APP_STAGE || 'dev'
-const isProduction = process.env.APP_STAGE === 'production';
-const isTesting = process.env.APP_STAGE === 'test';
-const isDevelopment = process.env.APP_STAGE === 'dev';
+process.env.APP_STAGE ??= process.env.NODE_ENV === "production" ? "production" : "dev";
 
-if (isDevelopment) {
-   loadEnv()
-} else if (isTesting) {
-    loadEnv('test');
-}
-// no need to load for production: that's on a remote server 
+if (process.env.APP_STAGE === "dev") loadEnv();
+if (process.env.APP_STAGE === "test") loadEnv("test");
 
-// environment viriable schema: (first thing to do in zod is schema)
 const envSchema = z.object({
-    NODE_ENV: z.enum(['production', 'development', 'test']).default('development'),
-    APP_STAGE: z.enum(['production', 'dev', 'test']).default('dev'),
-    PORT: z.coerce.number().positive().default(3000),
-    DATABASE_URL:z.string().regex(/^(postgresql|postgres):\/\//,"DATABASE_URL must start with postgresql:// or postgres:/"),
-    JWT_SECRET: z.string().min(32, 'must be atleast 32'),
-    JWT_EXPIRES_IN: z.string().default('7d'),
-    BECRYPT_ROTATE: z.coerce.number().min(10).max(12),
-    BCRYPT_ROUNDS: z.coerce.number().min(12)
-})
+  APP_STAGE: z.enum(["production", "dev", "test"]).default("dev"),
+  NODE_ENV: z.enum(["production", "development", "test"]).default("development"),
+  HOST: z.string().default("0.0.0.0"),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  DATABASE_URL: z.string().min(1).refine(
+    (value) => value.startsWith("postgresql://") || value.startsWith("postgres://"),
+    "DATABASE_URL must be a PostgreSQL connection URL",
+  ),
+  DATABASE_POOL_MAX: z.coerce.number().int().positive().max(100).default(10),
+  JWT_SECRET: z.string().min(32, "JWT_SECRET must contain at least 32 characters"),
+  JWT_EXPIRES_IN: z.string().default("7d"),
+  BCRYPT_ROUNDS: z.coerce.number().int().min(10).max(14).default(12),
+  CORS_ORIGIN: z.string().default("http://localhost:5173"),
+  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug"]).default("info"),
+});
 
-// export envschema type
 export type Env = z.infer<typeof envSchema>;
-let env: Env;
 
-// validate env file 
-try {
-    // pass the entire .env file for schema validation
-    env = envSchema.parse(process.env); // inspecting the entire env file
-    
-} catch (e) {
-    if (e instanceof z.ZodError) {
-        console.error("Invalid environment variables ");
-        console.log(JSON.stringify(e.flatten().fieldErrors, null, 3));
-
-        // log all issues path
-        e.issues.forEach(err => {
-            const path = err.path.join(".");
-            // log path and error message 
-            console.log(`Path: ${path} => message: ${err.message}`)
-        })
-    //else exit 
-    process.exit(1);
-    }
-    // other if error is not from zod , throw 
-    throw (e);  
+const parsed = envSchema.safeParse(process.env);
+if (!parsed.success) {
+  console.error("Invalid environment configuration:");
+  console.error(parsed.error.flatten().fieldErrors);
+  process.exit(1);
 }
 
-
-// export app_stages
-export const isProd = () => env.APP_STAGE === 'production';
-export const isDev = () => env.APP_STAGE === 'dev';
-export const isTest = () => env.APP_STAGE === 'test';
-
-// export env 
-export { env };
+export const env: Env = parsed.data;
+export const isProd = () => env.APP_STAGE === "production";
+export const isDev = () => env.APP_STAGE === "dev";
+export const isTest = () => env.APP_STAGE === "test";
 export default env;
