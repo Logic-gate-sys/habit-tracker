@@ -11,7 +11,7 @@ export interface JWT_Payload {
 const secretKey = createSecretKey(env.JWT_SECRET, "utf8");
 
 export async function generateToken(payload: JWT_Payload): Promise<string> {
-  return new SignJWT(payload)
+  return new SignJWT({ ...payload })
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
     .setIssuedAt()
     .setExpirationTime(env.JWT_EXPIRES_IN)
