@@ -1,7 +1,12 @@
 import { env as loadEnv } from "custom-env";
 import { z } from "zod";
 
-process.env.APP_STAGE ??= process.env.NODE_ENV === "production" ? "production" : "dev";
+const detectedStage = process.env.NODE_ENV === "test"
+  ? "test"
+  : process.env.NODE_ENV === "production"
+    ? "production"
+    : "dev";
+process.env.APP_STAGE ??= detectedStage;
 
 if (process.env.APP_STAGE === "dev") loadEnv();
 if (process.env.APP_STAGE === "test") loadEnv("test");
@@ -24,8 +29,8 @@ const envSchema = z.object({
 });
 
 export type Env = z.infer<typeof envSchema>;
-
 const parsed = envSchema.safeParse(process.env);
+
 if (!parsed.success) {
   console.error("Invalid environment configuration:");
   console.error(parsed.error.flatten().fieldErrors);
