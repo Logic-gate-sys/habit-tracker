@@ -1,33 +1,26 @@
-import { prisma } from './../../src/config/prisma.ts';
-import { execSync } from 'child_process';
+import { prisma } from "../../src/config/prisma.ts";
+import { env } from "../../env.ts";
+import { execSync } from "node:child_process";
 
+function assertDedicatedTestDatabase() {
+  if (env.APP_STAGE !== "test") {
+    throw new Error("Refusing to reset the database unless APP_STAGE=test.");
+  }
 
-export async function setup() {
-    try {
-        await prisma.$executeRawUnsafe(`DROP TABLE IF EXISTS "User" CASCADE `);
-        await prisma.$executeRawUnsafe(`DROP TABLE IF EXISTS "Habit" CASCADE `);
-        await prisma.$executeRawUnsafe(`DROP TABLE IF EXISTS "Tag" CASCADE `);
-        await prisma.$executeRawUnsafe(`DROP TABLE IF EXISTS "Logs" CASCADE `);
-        // push schema
-        console.log("Drop Tables: about to start test ")
-        execSync('npx prisma db push', { stdio: 'inherit', cwd: process.cwd() })
-        // log
-    } catch (err) {
-        throw err;
-    }
+  const databaseName = new URL(env.DATABASE_URL).pathname.slice(1);
+  if (!databaseName.endsWith("_test")) {
+    throw new Error("Refusing to reset a database whose name does not end in _test.");
+  }
 }
 
+export async function setup() {
+  assertDedicatedTestDatabase();
+  execSync("npx prisma db push --force-reset --skip-generate", {
+    stdio: "inherit",
+    cwd: process.cwd(),
+  });
+}
 
 export async function teardown() {
-    try {
-        await prisma.$executeRawUnsafe(`DROP TABLE IF EXISTS "User" CASCADE `);
-        await prisma.$executeRawUnsafe(`DROP TABLE IF EXISTS "Habit" CASCADE `);
-        await prisma.$executeRawUnsafe(`DROP TABLE IF EXISTS "Tag" CASCADE `);
-        await prisma.$executeRawUnsafe(`DROP TABLE IF EXISTS "Logs" CASCADE `);
-        console.log("Drop tables : Done with test")
-        process.exit(0);
-    } catch (e) {
-        throw e;
-    }
-
+  await prisma.$disconnect();
 }
