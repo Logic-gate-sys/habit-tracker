@@ -7,9 +7,8 @@ datasource db {
   provider = "postgresql"
 }
 
-// ------------- HABBIT TRACKER SCHEMA ----------------------
 model User {
-  id         String   @unique @default(uuid())
+  id         String   @id @default(uuid())
   email      String   @unique
   password   String
   user_name  String
@@ -19,67 +18,73 @@ model User {
   time_zone  String?
   created_at DateTime @default(now())
 
-  habits Habit[] // one user could have 0 or more habits
-  tags   Tag[] // user could have 0 or 1 tags 
+  habits Habit[]
+  tags   Tag[]
 }
 
 model Tag {
-  id         String   @unique @default(uuid())
+  id         String   @id @default(uuid())
   user_id    String
-  name       String // e.g sports, literature, boxing , beauty, etc
-  color      String // hex representation of tag color code 
+  name       String
+  color      String
   created_at DateTime @default(now())
 
-  //relationships 
-  habit Habit[]
-  user  User    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  habits Habit[]
+  user   User    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, created_at])
+  @@unique([user_id, name])
 }
 
 model Habit {
-  id           String    @unique @default(uuid())
+  id           String    @id @default(uuid())
   user_id      String
-  tag_id       String // this specifies which tag a habit sits under 
+  tag_id       String
   title        String
-  description  String? // optional description
+  description  String?
   frequency    FREQUENCY
   target_value Float
-  unit         String // e.g., "minutes", "pages": will be validate by middleware
-  sleep        Boolean   @default(false) // an attribute to track habits with consecutive inactivity 
-  res_counter  Int       @default(0) // set when habit sleeps due to inactivity
-  goal_reached Boolean   @default(false) // is the habits goal reached s
-  archived     Boolean   @default(false) // is habit currently archieved : archieve is same as sun-set 
-  badge        BADGE? // completion badge 
-  created_at  DateTime   @default(now())
+  unit         String
+  sleep        Boolean   @default(false)
+  res_counter  Int       @default(0)
+  goal_reached Boolean   @default(false)
+  archived     Boolean   @default(false)
+  badge        BADGE?
+  created_at   DateTime  @default(now())
 
-  //relationship
   tag  Tag    @relation(fields: [tag_id], references: [id], onDelete: Cascade)
   user User   @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  logs Logs[] // one 0:m  habit->logs
+  logs Logs[]
+
+  @@index([user_id, created_at])
+  @@index([tag_id])
+  @@index([user_id, archived])
 }
 
 model Logs {
-  id         String    @unique @default(uuid())
+  id         String    @id @default(uuid())
   habit_id   String
-  value      String // value of the goal achieved 
-  note       String? // note of completion
+  value      String
+  note       String?
   created_at DateTime  @default(now())
-  updated_at DateTime? // when an entry is updated: UTC time only
+  updated_at DateTime?
 
   habit Habit @relation(fields: [habit_id], references: [id], onDelete: Cascade)
+
+  @@index([habit_id, created_at])
 }
 
-//::::::::::::::::: enums ::::::::::::::::::::::::::::::::::
 enum BADGE {
   JEDI
   MASTERY
   COLONEL
-  JUNIOR // with 4 streak loses
-  AMATEUR // with 5 + streak loses
+  JUNIOR
+  AMATEUR
 }
 
 enum FREQUENCY {
   DAILY
   WEEKLY
   MONTHLY
-  OTHER // other includes custom frequencies , like 2 times a week etc, MON,TUE,WEN etc
+  OTHER
 }
