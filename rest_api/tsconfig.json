@@ -1,18 +1,15 @@
 {
-  // Visit https://aka.ms/tsconfig to read more about this file
   "compilerOptions": {
     "module": "ESNext",
     "target": "ES2023",
     "strict": true,
-     "moduleResolution":"bundler",
-     "skipLibCheck": true,
-     "allowSyntheticDefaultImports": true,
-     "esModuleInterop": true,
-     "allowImportingTsExtensions": true,
-     "noEmit": true,
-      "ignoreDeprecations": "6.0",
-      "types": ["vitest/globals"]
+    "moduleResolution": "bundler",
+    "skipLibCheck": true,
+    "allowSyntheticDefaultImports": true,
+    "esModuleInterop": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "types": ["vitest/globals", "node"]
   },
-  "include": ["src/**/*", "test/**/*"]
+  "include": ["src/**/*", "tests/**/*", "env.ts", "prisma.config.ts"]
 }
-
