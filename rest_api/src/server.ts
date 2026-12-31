@@ -20,7 +20,7 @@ const openApiYaml = readFileSync(new URL("../docs/openapi.yaml", import.meta.url
 const openApiDocument = parse(openApiYaml);
 
 app.disable("x-powered-by");
-app.use(helmet({ contentSecurityPolicy: false }));
+app.use(helmet());
 app.use(cors({
   origin(origin, callback) { callback(null, !origin || allowedOrigins.has(origin)); },
   methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
@@ -42,7 +42,11 @@ app.get("/ready", async (_req, res) => {
   }
 });
 app.get("/openapi.yaml", (_req, res) => res.type("text/yaml").send(openApiYaml));
-app.use("/docs", swaggerUi.serve, swaggerUi.setup(openApiDocument, {
+app.use("/docs", (req, res, next) => {
+  // Swagger UI injects inline initialization code; relax CSP only for this documentation route.
+  res.removeHeader("Content-Security-Policy");
+  next();
+}, swaggerUi.serve, swaggerUi.setup(openApiDocument, {
   explorer: true,
   customSiteTitle: "Habit Tracker API",
   swaggerOptions: { persistAuthorization: true, displayRequestDuration: true },
