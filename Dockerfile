@@ -5,7 +5,7 @@ COPY rest_api/package*.json ./
 RUN npm ci
 
 COPY rest_api/ ./
-RUN npx prisma generate
+RUN DATABASE_URL=postgresql://build:build@localhost:5432/habit_tracker JWT_SECRET=build-only-secret-value-at-least-32-characters npx prisma generate
 RUN npm prune --omit=dev
 
 FROM node:24-bookworm-slim AS runtime
